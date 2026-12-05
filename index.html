@@ -1,13 +1,20 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" data-tema="claro">
 
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>Temporizador de Foco (React)</title>
         
-        <!-- Tailwind CSS -->
+        <!-- Tema antes da pintura: claro por padrão, escuro só pela escolha gravada. -->
+        <script>
+            try { document.documentElement.setAttribute('data-tema', localStorage.getItem('tema') === 'escuro' ? 'escuro' : 'claro'); } catch (e) {}
+        </script>
+        <!-- Padrão visual único (variáveis, IBM Plex local, componentes) e Tailwind só com esses tokens. -->
+        <link rel="preload" href="fonts/IBMPlexSans-Variable.woff2" as="font" type="font/woff2" crossorigin>
+        <link rel="stylesheet" href="padrao.css">
         <script src="https://cdn.tailwindcss.com"></script>
+        <script src="padrao-tailwind.js"></script>
 <!-- React -->
 <script src="https://unpkg.com/react@18/umd/react.development.js"></script>
 <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
@@ -19,42 +26,24 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
-<!-- Fontes -->
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;900&display=swap" rel="stylesheet">
-
-        <style>
-            body {
-                font-family: 'Inter', sans-serif;
-            }
+<style>
+            /* Número do cronômetro: conteúdo em destaque, com tamanho próprio por variável. */
+            :root { --tam-cronometro: 4.5rem; }
+            @media (min-width: 768px) { :root { --tam-cronometro: 8rem; } }
+            .cronometro { font-size: var(--tam-cronometro); line-height: 1; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 
             @keyframes screenFlash {
-                0% {
-                    background-color: #111827;
-                }
-
-                50% {
-                    background-color: #4f46e5;
-                }
-
-                100% {
-                    background-color: #111827;
-                }
+                0% { background-color: var(--fundo); }
+                50% { background-color: var(--primaria-suave); }
+                100% { background-color: var(--fundo); }
             }
+            .flash-animation { animation: screenFlash 0.5s ease-in-out; }
 
-            .flash-animation {
-                animation: screenFlash 0.5s ease-in-out;
-            }
-
-            .task-completed span {
-                text-decoration: line-through;
-                color: #6b7280;
-            }
+            .task-completed span { text-decoration: line-through; color: var(--texto-sub); }
         </style>
         </head>
 
-    <body class="bg-gray-900 text-white min-h-screen flex items-center justify-center transition-colors duration-300 overflow-x-hidden">
+    <body class="bg-fundo text-texto min-h-screen flex items-center justify-center overflow-x-hidden">
 
         <div id="root"></div>
 
@@ -64,7 +53,7 @@
             // --- Componente de Notificação (Toast) ---
             const Toast = ({ message, show }) => {
                 return (
-                    <div className={`fixed top-5 right-5 bg-red-600 text-white py-3 px-5 rounded-xl shadow-lg transform transition-transform duration-500 ease-in-out z-50 ${show ? 'translate-x-0' : 'translate-x-[120%]'}`}>
+                    <div role="status" className={`fixed top-4 right-4 bg-erro text-sobre-destaque py-2 px-4 rounded-controle shadow-camada text-apoio font-semibold transform transition-transform duration-300 ease-out z-50 ${show ? 'translate-x-0' : 'translate-x-[120%] invisible'}`}>
                         <p>{message}</p>
                     </div>
                 );
@@ -76,24 +65,24 @@
 
                 return (
                     <div className={`w-full md:w-1/3`}>
-                        <div className="bg-gray-800 p-6 rounded-xl shadow-lg h-full flex flex-col">
-                            <h2 className="text-xl font-semibold mb-4 text-gray-300">Sua Lista de Foco</h2>
-                            <ul className="space-y-3 flex-grow">
+                        <div className="cartao p-6 h-full flex flex-col">
+                            <h2 className="text-chamada font-semibold mb-4">Sua Lista de Foco</h2>
+                            <ul className="space-y-2 flex-grow">
                                 {tasks.map((task, index) => (
-                                    <li key={index} className={`bg-gray-700 p-3 rounded-lg flex justify-between items-center transition-colors duration-300 ${task.isCurrent ? 'bg-indigo-600 text-white font-bold' : ''} ${task.completed ? 'task-completed' : ''}`}>
-                                        <span>{task.name} - {task.duration} min</span>
-                                        <button onClick={() => onRemove(index)} className="text-red-400 hover:text-red-600 font-bold text-xl">&times;</button>
+                                    <li key={index} className={`border pl-3 pr-1 py-1 rounded-controle flex justify-between items-center gap-2 transition-colors ${task.isCurrent ? 'bg-primaria-suave border-primaria-linha text-primaria-forte font-semibold' : 'bg-fundo border-borda'} ${task.completed ? 'task-completed' : ''}`}>
+                                        <span>{task.name} · <span className="font-mono text-apoio whitespace-nowrap">{task.duration} min</span></span>
+                                        <button onClick={() => onRemove(index)} aria-label={`Remover ${task.name}`} title="Remover" className="botao botao-fantasma botao-icone hover:!text-erro text-chamada">&times;</button>
                                     </li>
                                 ))}
                             </ul>
                             {hasTasks && (
                                 <>
-                                    <button onClick={onStart} className="mt-6 w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg transition-transform transform hover:scale-105 shadow-lg text-lg">
+                                    <button onClick={onStart} className="botao botao-primario botao-cta mt-6 w-full">
                                         Concluir e Iniciar
                                     </button>
                                     <div className="mt-4 flex flex-col sm:flex-row gap-2">
-                                        <button onClick={() => onDownload('json')} className="w-full bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-lg transition">Baixar JSON</button>
-                                        <button onClick={() => onDownload('pdf')} className="w-full bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-lg transition">Baixar PDF</button>
+                                        <button onClick={() => onDownload('json')} className="botao botao-secundario w-full">Baixar JSON</button>
+                                        <button onClick={() => onDownload('pdf')} className="botao botao-secundario w-full">Baixar PDF</button>
                                     </div>
                                 </>
                             )}
@@ -101,6 +90,22 @@
                     </div>
                 );
             };
+
+                // --- Botão de tema: lua no claro, sol no escuro; grava a escolha. ---
+                const BotaoTema = () => {
+                    const [tema, setTema] = useState(temaAtual());
+                    const escuro = tema === 'escuro';
+                    const dica = escuro ? 'Usar o tema claro' : 'Usar o tema escuro';
+                    return (
+                        <button onClick={() => { const t = escuro ? 'claro' : 'escuro'; definirTema(t); setTema(t); }} aria-label={dica} title={dica} className="botao botao-fantasma botao-icone shrink-0">
+                            {escuro ? (
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M12 3v2.25m6.364.386-1.591 1.591M21 12h-2.25m-.386 6.364-1.591-1.591M12 18.75V21m-4.773-4.227-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z" /></svg>
+                            ) : (
+                                <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" d="M21.752 15.002A9.72 9.72 0 0 1 18 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 0 0 3 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 0 0 9.002-5.998Z" /></svg>
+                            )}
+                        </button>
+                    );
+                };
 
                 // --- Componente Principal da Aplicação ---
                 function App() {
@@ -310,15 +315,16 @@
                     switch (view) {
                         case 'timer':
                             return (
-                                <div className="w-full h-[50vh] md:h-full flex flex-col items-center justify-center text-center p-8 bg-gray-800 rounded-2xl shadow-2xl min-h-[300px]">
-                                    <h2 className="text-2xl md:text-4xl font-bold text-indigo-300 mb-4">{currentTask?.name}</h2>
-                                    <h1 className={`text-7xl md:text-9xl font-black tracking-tighter ${timerSeconds < 0 ? 'text-red-500' : 'text-white'}`}>{formatTime(timerSeconds)}</h1>
-                                    <div className="mt-8 flex flex-wrap justify-center gap-4">
-                                        <button onClick={() => setIsPaused(!isPaused)} className="bg-yellow-600 hover:bg-yellow-700 text-white font-bold py-3 px-6 rounded-lg">{isPaused ? 'Continuar' : 'Pausar'}</button>
-                                        <button onClick={handlePrevTask} className="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg">Anterior</button>
-                                        <button onClick={() => handleNextTask(false)} className="bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-6 rounded-lg">Pular</button>
-                                        <button onClick={() => handleNextTask(true)} className="bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg">Concluir</button>
-                                        <button onClick={handleEditList} className="bg-gray-600 hover:bg-gray-700 text-white font-bold py-3 px-6 rounded-lg mt-4 sm:mt-0">Editar Lista</button>
+                                <div className="cartao w-full md:h-full flex flex-col items-center justify-center text-center p-6 md:p-8 min-h-[300px]">
+                                    <p className="rotulo mb-2">Tarefa atual</p>
+                                    <h2 className="text-titulo font-bold mb-4">{currentTask?.name}</h2>
+                                    <p className={`cronometro ${timerSeconds < 0 ? 'text-erro' : 'text-texto'}`} aria-live="off">{formatTime(timerSeconds)}</p>
+                                    <div className="mt-8 flex flex-wrap justify-center gap-2">
+                                        <button onClick={() => setIsPaused(!isPaused)} className="botao botao-secundario">{isPaused ? 'Continuar' : 'Pausar'}</button>
+                                        <button onClick={handlePrevTask} className="botao botao-secundario">Anterior</button>
+                                        <button onClick={() => handleNextTask(false)} className="botao botao-secundario">Pular</button>
+                                        <button onClick={() => handleNextTask(true)} className="botao botao-primario">Concluir</button>
+                                        <button onClick={handleEditList} className="botao botao-fantasma">Editar Lista</button>
                                     </div>
                                 </div>
                             );
@@ -326,13 +332,13 @@
                             const totalEstimated = tasks.reduce((acc, t) => acc + t.duration * 60, 0);
                             const totalActual = tasks.reduce((acc, t) => acc + (t.actualDuration || 0), 0);
                             return (
-                                <div className="w-full h-[50vh] md:h-full flex flex-col items-center justify-center text-center p-8 bg-gray-800 rounded-2xl shadow-2xl min-h-[300px]">
-                                    <h2 className="text-3xl md:text-4xl font-bold text-green-400 mb-6">Parabéns, você concluiu!</h2>
-                                    <div className="space-y-4 text-lg">
-                                        <p>Tempo total estimado: <span className="font-bold text-xl text-indigo-300">{formatTime(totalEstimated, false)}</span></p>
-                                        <p>Tempo total real: <span className="font-bold text-xl text-indigo-300">{formatTime(totalActual, false)}</span></p>
+                                <div className="cartao w-full md:h-full flex flex-col items-center justify-center text-center p-6 md:p-8 min-h-[300px]">
+                                    <h2 className="text-titulo font-bold mb-6">Parabéns, você <span className="text-primaria">concluiu!</span></h2>
+                                    <div className="space-y-2 text-corpo">
+                                        <p>Tempo total estimado: <span className="font-mono font-semibold text-chamada text-primaria">{formatTime(totalEstimated, false)}</span></p>
+                                        <p>Tempo total real: <span className="font-mono font-semibold text-chamada text-primaria">{formatTime(totalActual, false)}</span></p>
                                     </div>
-                                    <button onClick={handleReset} className="mt-8 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-8 rounded-lg">Criar Nova Lista</button>
+                                    <button onClick={handleReset} className="botao botao-primario botao-cta mt-8">Criar Nova Lista</button>
                                 </div>
                             );
                         case 'input':
@@ -347,12 +353,12 @@
                                     setDuration('');
                                 };
                                 return (
-                                    <div className="bg-gray-800 p-6 rounded-xl shadow-lg">
-                                        <h2 className="text-xl font-semibold mb-4 text-gray-300">Adicionar Nova Tarefa</h2>
-                                        <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-4">
-                                            <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Nome da tarefa..." className="flex-grow bg-gray-700 text-white placeholder-gray-400 border-2 border-gray-600 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                                            <input type="number" value={duration} onChange={e => setDuration(e.target.value)} placeholder="Duração (min)" min="1" className="w-full sm:w-32 bg-gray-700 text-white placeholder-gray-400 border-2 border-gray-600 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                                            <button type="submit" className="w-full sm:w-auto bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-6 rounded-lg">Adicionar</button>
+                                    <div className="cartao p-6">
+                                        <h2 className="text-chamada font-semibold mb-4">Adicionar Nova Tarefa</h2>
+                                        <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row gap-3">
+                                            <input type="text" value={name} onChange={e => setName(e.target.value)} placeholder="Nome da tarefa..." aria-label="Nome da tarefa" className="campo flex-grow" />
+                                            <input type="number" value={duration} onChange={e => setDuration(e.target.value)} placeholder="Duração (min)" min="1" aria-label="Duração em minutos" className="campo w-full sm:w-32" />
+                                            <button type="submit" className="botao botao-primario botao-cta w-full sm:w-auto">Adicionar</button>
                                         </form>
                                     </div>
                                 );
@@ -364,12 +370,15 @@
                 return (
                     <>
                         <Toast message={toast.message} show={toast.show} />
-                        <div className="w-full max-w-6xl mx-auto p-4 md:p-8">
-                            <div className="text-center mb-8">
-                                <h1 className="text-3xl md:text-4xl font-bold text-indigo-400">Temporizador de Foco</h1>
-                                <p className="text-gray-400 mt-2">Concentre-se em uma tarefa de cada vez.</p>
+                        <div className="w-full max-w-6xl mx-auto px-margem py-6 md:py-8">
+                            <div className="mb-8 flex items-start justify-between gap-4">
+                                <div>
+                                    <h1 className="text-titulo-pagina font-bold">Temporizador de <span className="text-primaria">Foco</span></h1>
+                                    <p className="text-subtitulo text-texto-sub mt-2">Concentre-se em uma tarefa de cada vez.</p>
+                                </div>
+                                <BotaoTema />
                             </div>
-                            <div className="flex flex-col md:flex-row gap-8">
+                            <div className="flex flex-col md:flex-row gap-6">
                                 <TaskList tasks={tasks} onRemove={handleRemoveTask} onStart={startFocusSession} onDownload={handleDownload} />
                                 <div className="w-full md:w-2/3">
                                     {renderMainView()}
